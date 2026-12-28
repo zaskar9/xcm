@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+   <modelVersion>4.0.0</modelVersion>
+
+   <groupId>ch.ethz.globis</groupId>
+   <artifactId>cmserver</artifactId>
+   <version>1.1-SNAPSHOT</version>
+   <packaging>war</packaging>
+   <name>XCM</name>
+   <description>XCM (eXtensible Content Management), formerly CMServer, is a web content management system.</description>
+   <url>https://github.com/zaskar9/xcm</url>
+   <inceptionYear>2000</inceptionYear>
+
+   <organization>
+      <name>Global Information Systems, ETH Zurich</name>
+   </organization>
+
+   <licenses>
+      <license>
+         <name>MIT License</name>
+         <url>https://github.com/zaskar9/xcm/blob/main/LICENSE</url>
+      </license>
+   </licenses>
+
+   <developers>
+      <developer>
+         <name>Michael Grossniklaus</name>
+         <organization>Global Information Systems, ETH Zurich</organization>
+         <roles>
+            <role>Architect</role>
+            <role>Developer</role>
+         </roles>
+      </developer>
+   </developers>
+
+   <scm>
+      <connection>scm:git:https://github.com/zaskar9/xcm.git</connection>
+      <url>https://github.com/zaskar9/xcm</url>
+   </scm>
+
+   <!--
+      mvn package             compiles and builds target/cmserver.war
+      mvn package cargo:run   builds, then runs it on Tomcat 4.1.18 until Ctrl-C
+                              http://localhost:8080/cmserver/engines/builder?page=
+   -->
+
+   <properties>
+      <!-- Global Project Properties -->
+      <project.build.sourceEncoding>ISO-8859-1</project.build.sourceEncoding>
+      <java.source.version>1.4</java.source.version>
+      <java.target.version>1.4</java.target.version>
+
+      <!-- Server Properties -->
+      <!-- Database to run, without .dump (webapp/db). -->
+      <xcm.database>globisweb</xcm.database>
+      <!-- conf/server.properties has this port too, so change both. -->
+      <xcm.port>8080</xcm.port>
+      <!-- Extra options for Tomcat's JVM, for example a debug agent. -->
+      <xcm.jvmargs />
+      <!-- Cargo ignores Maven toolchains, so Tomcat's JDK 8 is set here. -->
+      <xcm.jdk.home>/Library/Java/JavaVirtualMachines/zulu-8.jdk/Contents/Home</xcm.jdk.home>
+      <tomcat.version>4.1.18</tomcat.version>
+
+      <!-- Dependency Versions -->
+      <jdom.version>b8</jdom.version>
+      <servlet-api.version>2.3</servlet-api.version>
+      <sigtec.version>1.0-SNAPSHOT</sigtec.version>
+      <xalan.version>2.4.0</xalan.version>
+      <xdatabase.version>1.0-SNAPSHOT</xdatabase.version>
+
+      <!-- Maven Plugin Versions -->
+      <cargo-maven3-plugin.version>1.10.30</cargo-maven3-plugin.version>
+      <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
+      <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+      <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+      <maven-toolchains-plugin.version>3.3.0</maven-toolchains-plugin.version>
+      <maven-war-plugin.version>3.5.1</maven-war-plugin.version>
+   </properties>
+
+   <dependencies>
+      <!-- xdatabase and sigtec are the group's own libraries, not on Maven Central, so they come from lib. -->
+      <dependency>
+         <groupId>jdom</groupId>
+         <artifactId>jdom</artifactId>
+         <version>${jdom.version}</version>
+      </dependency>
+      <dependency>
+         <groupId>xalan</groupId>
+         <artifactId>xalan</artifactId>
+         <version>${xalan.version}</version>
+      </dependency>
+      <dependency>
+         <groupId>ch.ethz.globis.lib</groupId>
+         <artifactId>xdatabase</artifactId>
+         <version>${xdatabase.version}</version>
+         <scope>system</scope>
+         <systemPath>${project.basedir}/lib/xdatabase.jar</systemPath>
+      </dependency>
+      <dependency>
+         <groupId>ch.ethz.globis.lib</groupId>
+         <artifactId>sigtec</artifactId>
+         <version>${sigtec.version}</version>
+         <scope>system</scope>
+         <systemPath>${project.basedir}/lib/sigtec.jar</systemPath>
+      </dependency>
+      <dependency>
+         <groupId>javax.servlet</groupId>
+         <artifactId>servlet-api</artifactId>
+         <version>${servlet-api.version}</version>
+         <scope>provided</scope>
+      </dependency>
+   </dependencies>
+
+   <build>
+      <finalName>cmserver</finalName>
+      <sourceDirectory>src</sourceDirectory>
+      <plugins>
+         <!-- Maven itself needs a new JDK; this finds an installed JDK 8 to compile the 1.4 code. -->
+         <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-toolchains-plugin</artifactId>
+            <version>${maven-toolchains-plugin.version}</version>
+            <executions>
+               <execution>
+                  <goals><goal>select-jdk-toolchain</goal></goals>
+                  <configuration><version>[1.8,1.9)</version></configuration>
+               </execution>
+            </executions>
+         </plugin>
+         <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <version>${maven-compiler-plugin.version}</version>
+            <configuration>
+               <source>${java.source.version}</source>
+               <target>${java.target.version}</target>
+            </configuration>
+         </plugin>
+         <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-resources-plugin</artifactId>
+            <version>${maven-resources-plugin.version}</version>
+         </plugin>
+         <!-- conf/server.properties expects db/base_db.dump, so the chosen database gets that name in the WAR. -->
+         <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <version>${maven-antrun-plugin.version}</version>
+            <executions>
+               <execution>
+                  <phase>prepare-package</phase>
+                  <goals><goal>run</goal></goals>
+                  <configuration>
+                     <target>
+                        <copy file="${project.basedir}/webapp/db/${xcm.database}.dump"
+                                 tofile="${project.build.directory}/database/db/base_db.dump"
+                                 overwrite="true" />
+                     </target>
+                  </configuration>
+               </execution>
+            </executions>
+         </plugin>
+         <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-war-plugin</artifactId>
+            <version>${maven-war-plugin.version}</version>
+            <configuration>
+               <warSourceDirectory>webapp</warSourceDirectory>
+               <warSourceExcludes>db/**</warSourceExcludes>
+               <webResources>
+                  <resource><directory>${project.build.directory}/database</directory></resource>
+               <!-- Maven leaves system-scoped libraries out of the WAR, so they are added here. -->
+               <resource>
+                  <directory>${project.basedir}/lib</directory>
+                  <targetPath>WEB-INF/lib</targetPath>
+                  <includes>
+                     <include>sigtec.jar</include>
+                     <include>xdatabase.jar</include>
+                  </includes>
+               </resource>
+                  <!-- Edit mode looks for its stylesheet under cmserver/web/styles inside the web app. -->
+                  <resource>
+                     <directory>${project.basedir}/webapp/web/styles</directory>
+                     <targetPath>cmserver/web/styles</targetPath>
+                  </resource>
+               </webResources>
+            </configuration>
+         </plugin>
+         <plugin>
+            <groupId>org.codehaus.cargo</groupId>
+            <artifactId>cargo-maven3-plugin</artifactId>
+            <version>${cargo-maven3-plugin.version}</version>
+            <configuration>
+               <container>
+                  <containerId>tomcat4x</containerId>
+                  <zipUrlInstaller>
+                     <url>https://archive.apache.org/dist/tomcat/tomcat-4/archive/v${tomcat.version}/bin/jakarta-tomcat-${tomcat.version}.zip</url>
+                     <downloadDir>${project.basedir}/.tomcat/download</downloadDir>
+                     <extractDir>${project.basedir}/.tomcat/extract</extractDir>
+                  </zipUrlInstaller>
+               </container>
+               <configuration>
+                  <home>${project.build.directory}/tomcat</home>
+                  <properties>
+                     <cargo.java.home>${xcm.jdk.home}</cargo.java.home>
+                     <cargo.servlet.port>${xcm.port}</cargo.servlet.port>
+                     <cargo.start.jvmargs>${xcm.jvmargs}</cargo.start.jvmargs>
+                  </properties>
+                  <!-- Tomcat 4.1 has known security holes, so accept connections from this machine only. -->
+                  <xmlReplacements>
+                     <xmlReplacement>
+                        <file>conf/server.xml</file>
+                        <xpathExpression>//Connector[1]</xpathExpression>
+                        <attributeName>address</attributeName>
+                        <value>127.0.0.1</value>
+                     </xmlReplacement>
+                     <xmlReplacement>
+                        <file>conf/server.xml</file>
+                        <xpathExpression>//Connector[2]</xpathExpression>
+                        <attributeName>address</attributeName>
+                        <value>127.0.0.1</value>
+                     </xmlReplacement>
+                  </xmlReplacements>
+               </configuration>
+               <deployables>
+                  <deployable>
+                     <properties><context>cmserver</context></properties>
+                  </deployable>
+               </deployables>
+            </configuration>
+         </plugin>
+      </plugins>
+   </build>
+</project>
